@@ -77,6 +77,13 @@
     if (id.indexOf("@") !== -1) return Promise.resolve(id);
     return academyEmail(id);
   }
+  /* AMC 위원(앱 관리자) 계정: 아이디는 이름(한글), 실제 계정은 이름으로 만든 고정 이메일 — AMC 앱과 같은 규칙 */
+  var STAFF_DOMAIN = "amc-admin.fanmath.co.kr";
+  function staffEmail(name) {
+    return sha256("AMC-STAFF|" + normName(String(name || "").normalize("NFC"))).then(function (h) { return "s" + h.slice(0, 24) + "@" + STAFF_DOMAIN; });
+  }
+  /* 짧은 비밀번호(6자 미만, 예: 1234)는 파이어베이스 최소 길이에 맞춰 앞뒤를 덧붙여 씀 — 앱과 같은 규칙 */
+  function authPw(pw) { pw = String(pw || ""); return pw.length < 6 ? "amc!" + pw + "#one" : pw; }
   function isAcademyEmail(email) { return String(email || "").toLowerCase().slice(-(ACADEMY_DOMAIN.length + 1)) === "@" + ACADEMY_DOMAIN; }
   /* 초기 비밀번호: 영문 소문자 4자 + 숫자 4자 (헷갈리는 l, o, i 제외) */
   function randomPassword() {
@@ -214,7 +221,7 @@
     configured: configured, db: db, auth: auth, fb: window.firebase,
     esc: esc, $: $, $$: $$, digits: digits, normName: normName, normGrade: normGrade, gradeCode: gradeCode,
     pad: pad, fmtPhone: fmtPhone, fmtTime: fmtTime, fmtDateTime: fmtDateTime, randomToken: randomToken, sha256: sha256, lookupKey: lookupKey,
-    ACADEMY_DOMAIN: ACADEMY_DOMAIN, ADMIN_EMAIL: ADMIN_EMAIL, loginEmail: loginEmail, academyId: academyId, academyEmail: academyEmail, isAcademyEmail: isAcademyEmail, randomPassword: randomPassword,
+    ACADEMY_DOMAIN: ACADEMY_DOMAIN, ADMIN_EMAIL: ADMIN_EMAIL, loginEmail: loginEmail, staffEmail: staffEmail, authPw: authPw, academyId: academyId, academyEmail: academyEmail, isAcademyEmail: isAcademyEmail, randomPassword: randomPassword,
     show: show, hide: hide, qrText: qrText, parseQr: parseQr,
     loadSettings: loadSettings, requireAdmin: requireAdmin, ticketHtml: ticketHtml, drawQrs: drawQrs
   };

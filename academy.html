@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>성적·시상 조회 — AMC 안양시 수학경시대회</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="assets/css/amc.css?v=202611271040">
+<link rel="stylesheet" href="assets/css/amc.css?v=202612092330">
 </head>
 <body class="booth-theme">
 
@@ -41,7 +41,7 @@
     <!-- 로그인 -->
     <section class="card wrap-narrow" id="gate" style="margin:0 auto">
       <h2>로그인</h2>
-      <p class="hint">원장님은 안내받은 아이디(학원 이름)와 비밀번호로 로그인하세요. 우리 학원 학생의 성적과 시상 내역만 조회됩니다.</p>
+      <p class="hint">원장님은 안내받은 아이디(학원 이름)와 비밀번호로 로그인하세요. 우리 학원 학생의 성적과 시상 내역만 조회됩니다. AMC 위원은 이름으로 로그인하세요.</p>
       <form id="login-form" style="margin-top:20px" novalidate>
         <div class="form-row"><label for="ac-name">아이디</label><input class="input" id="ac-name" name="name" autocomplete="username" placeholder="예: 송우찬수학학원" required></div>
         <div class="form-row"><label for="ac-pw">비밀번호</label><input class="input" id="ac-pw" name="pw" type="password" autocomplete="current-password" required></div>
@@ -232,9 +232,19 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="assets/js/config.js?v=202611271040"></script>
-<script src="assets/js/app.js?v=202611271040"></script>
-<script src="assets/js/results-common.js?v=202611271040"></script>
-<script src="assets/js/academy.js?v=202611271040"></script>
+<script src="assets/js/config.js?v=202612092330"></script>
+<script src="assets/js/app.js?v=202612092330"></script>
+<script src="assets/js/results-common.js?v=202612092330"></script>
+<script src="assets/js/academy.js?v=202612092330"></script>
+<script>
+/* AMC 앱에서 이 화면을 바로 열었을 때(앱 안 칸이 아니라 전체 화면) 앱으로 돌아가는 단추 */
+(function () {
+  if (!/AMCApp/.test(navigator.userAgent) || window.top !== window) return;
+  var a = document.createElement("a");
+  a.href = "../amc-one/"; a.textContent = "‹ AMC 앱으로";
+  a.style.cssText = "position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:999;background:#142e4d;color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  document.body.appendChild(a);
+})();
+</script>
 </body>
 </html>

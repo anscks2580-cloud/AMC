@@ -51,7 +51,12 @@
     var id = f.elements.name.value.trim(), pw = f.elements.pw.value;
     if (!id || !pw) { A.show($("#gate-msg"), "아이디와 비밀번호를 입력하세요.", "err"); return; }
     btn.disabled = true;
-    A.loginEmail(id).then(function (email) { return auth.signInWithEmailAndPassword(email, pw); }).catch(function (err) {
+    var hangulId = /[^\x00-\x7f]/.test(id);
+    A.loginEmail(id).then(function (email) { return auth.signInWithEmailAndPassword(email, A.authPw(pw)); }).catch(function (err) {
+      /* 학원 계정이 아니면 AMC 위원 계정(아이디 = 이름)으로 다시 시도 */
+      if (!hangulId || !/password|credential|user-not-found|invalid-email|INVALID_LOGIN/i.test(err.code + err.message)) throw err;
+      return A.staffEmail(id).then(function (email) { return auth.signInWithEmailAndPassword(email, A.authPw(pw)); }).catch(function () { throw err; });
+    }).catch(function (err) {
       var msg = /password|credential|user-not-found|invalid-email|INVALID_LOGIN/i.test(err.code + err.message)
         ? "아이디 또는 비밀번호가 맞지 않습니다. 학원 이름은 안내받은 그대로 입력해 주세요."
         : /too-many-requests/.test(err.code) ? "로그인 시도가 많아 잠시 막혔습니다. 몇 분 뒤 다시 시도해 주세요."
@@ -117,7 +122,7 @@
 
   /* ================= 관리자 ================= */
   function startAdmin(user) {
-    $("[data-who]").textContent = user.email === A.ADMIN_EMAIL ? "admin" : user.email;
+    $("[data-who]").textContent = user.email === A.ADMIN_EMAIL ? "admin" : (user.displayName || user.email);
     /* 관리자는 비밀번호 변경을 강제하지 않음 (원할 때 상단 메뉴에서 변경) */
     $$("[data-admin-only]").forEach(function (el) { el.hidden = false; });
     $("#admin-tabs").hidden = false;
@@ -820,7 +825,7 @@
     if (nx === cur) { A.show($("#pw-msg"), "안내받은 비밀번호와 다른 비밀번호로 정해 주세요.", "err"); return; }
     var user = auth.currentUser, btn = f.querySelector("button[type=submit]");
     btn.disabled = true;
-    user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, cur)).then(function () {
+    user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, A.authPw(cur))).then(function () {
       return user.updatePassword(nx);
     }).then(function () {
       if (!isAdmin) return db.collection("academyUsers").doc(user.uid).update({ pwChangedAt: FV() }).catch(function () {});
