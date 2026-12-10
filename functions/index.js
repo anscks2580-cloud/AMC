@@ -4,6 +4,8 @@
      { academyId: "송우찬수학학원" }  → 한 학원
      { all: true }                     → 해제되지 않은 모든 학원
    원장님이 비밀번호를 바꾼 뒤 잊어버려도 됨 (성적·확인 기록은 그대로)
+   appResultsLogin — AMC 앱(inus-7de96) 관리자가 앱 안 「성적·시상 조회」를 열면
+     따로 로그인하지 않고 바로 관리자 화면으로 들어가게 함
    ========================================================= */
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
@@ -60,4 +62,43 @@ exports.resetAcademyPassword = onCall({ region: "asia-northeast3", timeoutSecond
   if (!snap.exists) throw new HttpsError("not-found", "학원 계정을 찾지 못했습니다.");
   const r = await resetOne(snap);
   return { name: r.name, academyId: r.academyId, password: r.password };
+});
+
+/* =========================================================
+   AMC 앱 관리자 → 성적·시상 조회 바로 들어가기
+   앱(inus-7de96) 로그인 토큰을 확인하고, 앱에서 관리자(admin)인 사람만
+   이 프로젝트에 그 사람용 관리자 계정을 맞춰 두고 일회용 비밀번호를 돌려줌
+   ========================================================= */
+const APP_PROJECT = "inus-7de96";
+const APP_ADMIN_DOMAIN = "@amc-admin.fanmath.co.kr";
+const appAdmin = admin.initializeApp({ projectId: APP_PROJECT }, "amc-app");
+
+function oneTimePassword() { return crypto.randomBytes(18).toString("base64url"); }
+
+exports.appResultsLogin = onCall({ region: "asia-northeast3", timeoutSeconds: 30 }, async (req) => {
+  const idToken = String((req.data && req.data.idToken) || "");
+  if (!idToken) throw new HttpsError("invalid-argument", "앱 로그인 정보가 없습니다.");
+  let decoded;
+  try { decoded = await appAdmin.auth().verifyIdToken(idToken); }
+  catch (e) { throw new HttpsError("unauthenticated", "앱 로그인을 확인하지 못했습니다. 다시 로그인해 주세요."); }
+
+  /* 앱 계정 역할: 본인 토큰으로 앱의 users 문서를 읽음 (앱 규칙상 본인 것은 읽기 가능) */
+  const url = `https://firestore.googleapis.com/v1/projects/${APP_PROJECT}/databases/(default)/documents/users/${decoded.uid}`;
+  const res = await fetch(url, { headers: { Authorization: "Bearer " + idToken } });
+  if (!res.ok) throw new HttpsError("permission-denied", "앱 계정 정보를 읽지 못했습니다.");
+  const f = (await res.json()).fields || {};
+  const val = k => (f[k] && (f[k].stringValue ?? f[k].integerValue)) || "";
+  if (val("role") !== "admin") throw new HttpsError("permission-denied", "앱 관리자 계정만 바로 들어갈 수 있습니다.");
+
+  const email = "app-" + decoded.uid.toLowerCase() + APP_ADMIN_DOMAIN;
+  const displayName = (val("username") + " " + val("title")).trim() || "AMC 앱 관리자";
+  const password = oneTimePassword();
+  try {
+    const u = await admin.auth().getUserByEmail(email);
+    await admin.auth().updateUser(u.uid, { password, displayName, disabled: false });
+  } catch (e) {
+    if (e.code !== "auth/user-not-found") throw new HttpsError("internal", "계정을 준비하지 못했습니다.");
+    await admin.auth().createUser({ email, password, displayName });
+  }
+  return { email, password };
 });
