@@ -4,8 +4,10 @@
      { academyId: "송우찬수학학원" }  → 한 학원
      { all: true }                     → 해제되지 않은 모든 학원
    원장님이 비밀번호를 바꾼 뒤 잊어버려도 됨 (성적·확인 기록은 그대로)
-   appResultsLogin — AMC 앱(inus-7de96) 관리자가 앱 안 「성적·시상 조회」를 열면
-     따로 로그인하지 않고 바로 관리자 화면으로 들어가게 함
+   appResultsLogin — AMC 앱(inus-7de96) 관리자·원장님이 앱 안 「성적·시상 조회」를 열면
+     따로 로그인하지 않고 바로 들어가게 함 (관리자 → 관리자 화면, 원장님 → 자기 학원 화면)
+   appAcademyKey — 원장님이 학원 계정으로 AMC 앱에 로그인하면 앱 쪽 원장 계정 열쇠를 돌려줌
+     (열쇠는 「원장계정_앱연결.bat」 이 appKeys 에 넣어 둠, 원장님 화면에서는 못 읽음)
    ========================================================= */
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
@@ -88,7 +90,33 @@ exports.appResultsLogin = onCall({ region: "asia-northeast3", timeoutSeconds: 30
   if (!res.ok) throw new HttpsError("permission-denied", "앱 계정 정보를 읽지 못했습니다.");
   const f = (await res.json()).fields || {};
   const val = k => (f[k] && (f[k].stringValue ?? f[k].integerValue)) || "";
-  if (val("role") !== "admin") throw new HttpsError("permission-denied", "앱 관리자 계정만 바로 들어갈 수 있습니다.");
+  const role = val("role");
+
+  /* 원장님: 이 프로젝트에 앱 전용 원장 계정(같은 학원)을 맞춰 두고 그걸로 로그인 */
+  if (role === "academy") {
+    const academyId = val("academyId");
+    if (!academyId) throw new HttpsError("failed-precondition", "학원 연결 정보가 없습니다.");
+    const ac = await db.collection("academies").doc(academyId).get();
+    if (!ac.exists || ac.data().revoked) throw new HttpsError("permission-denied", "사용할 수 없는 학원 계정입니다.");
+    const aEmail = "app-" + decoded.uid.toLowerCase() + ACADEMY_DOMAIN;
+    const aPw = oneTimePassword();
+    let fanUid;
+    try {
+      const u = await admin.auth().getUserByEmail(aEmail);
+      await admin.auth().updateUser(u.uid, { password: aPw, displayName: ac.data().name, disabled: false });
+      fanUid = u.uid;
+    } catch (e) {
+      if (e.code !== "auth/user-not-found") throw new HttpsError("internal", "계정을 준비하지 못했습니다.");
+      fanUid = (await admin.auth().createUser({ email: aEmail, password: aPw, displayName: ac.data().name })).uid;
+    }
+    /* pwChangedAt 을 채워 두어 앱에서는 비밀번호 변경 창이 뜨지 않음, viaApp 으로 앱용 계정 표시 */
+    await db.collection("academyUsers").doc(fanUid).set({
+      academyId, name: ac.data().name, email: aEmail, pwChangedAt: admin.firestore.FieldValue.serverTimestamp(), viaApp: true,
+    });
+    return { email: aEmail, password: aPw };
+  }
+
+  if (role !== "admin") throw new HttpsError("permission-denied", "앱 관리자·원장님 계정만 바로 들어갈 수 있습니다.");
 
   const email = "app-" + decoded.uid.toLowerCase() + APP_ADMIN_DOMAIN;
   const displayName = (val("username") + " " + val("title")).trim() || "AMC 앱 관리자";
@@ -101,4 +129,23 @@ exports.appResultsLogin = onCall({ region: "asia-northeast3", timeoutSeconds: 30
     await admin.auth().createUser({ email, password, displayName });
   }
   return { email, password };
+});
+
+/* =========================================================
+   원장님 학원 계정 → AMC 앱 원장 계정 열쇠
+   이 프로젝트의 학원 계정으로 로그인한 상태에서만 부를 수 있음
+   ========================================================= */
+exports.appAcademyKey = onCall({ region: "asia-northeast3", timeoutSeconds: 30 }, async (req) => {
+  const email = (req.auth && req.auth.token && req.auth.token.email) || "";
+  if (!req.auth || !email.toLowerCase().endsWith(ACADEMY_DOMAIN)) {
+    throw new HttpsError("permission-denied", "학원 계정으로 로그인해야 합니다.");
+  }
+  const link = await db.collection("academyUsers").doc(req.auth.uid).get();
+  if (!link.exists) throw new HttpsError("permission-denied", "연결되지 않은 학원 계정입니다.");
+  const academyId = link.data().academyId;
+  const ac = await db.collection("academies").doc(academyId).get();
+  if (!ac.exists || ac.data().revoked) throw new HttpsError("permission-denied", "사용할 수 없는 학원 계정입니다.");
+  const key = await db.collection("appKeys").doc(academyId).get();
+  if (!key.exists) throw new HttpsError("not-found", "이 학원은 아직 AMC 앱에 연결되지 않았습니다.");
+  return { email: key.data().email, password: key.data().password, name: ac.data().name };
 });
