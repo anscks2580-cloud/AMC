@@ -74,7 +74,23 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
-    // 관리자 전용 보관(admin 아이디 초기 비밀번호 등)
+    // 상장 수령 확인: 원장님은 자기 학원 것만 읽고 「연합회 수령완료·학생 제공 완료」를 표시, 관리자는 전체
+    match /receipts/{academyId} {
+      allow read: if admin() || (academyUser() && academyId == myAcademy());
+      allow create, update: if admin()
+        || (academyUser() && academyId == myAcademy()
+            && request.resource.data.keys().hasOnly(['items', 'name', 'uid', 'updatedAt'])
+            && request.resource.data.uid == request.auth.uid);
+      allow delete: if admin();
+    }
+
+    // 동명이인 표시(관리자 화면이 자동으로 만듦): 원장님은 자기 학원 것만 읽기
+    match /dupNames/{academyId} {
+      allow read: if admin() || (academyUser() && academyId == myAcademy());
+      allow write: if admin();
+    }
+
+    // 관리자 전용 보관(admin 아이디 초기 비밀번호, 상장 분류 비고 등)
     match /private/{doc} {
       allow read, write: if admin();
     }

@@ -143,6 +143,6 @@
 
   window.AMCResults = {
     sortResults: sortResults, renderGrades: renderGrades, statsHtml: statsHtml, filterOptions: filterOptions,
-    exportXlsx: exportXlsx, awardIdx: awardIdx, awardTier: awardTier, awardName: awardName, gradeIdx: gradeIdx, GRADE_ORDER: GRADE_ORDER
+    exportXlsx: exportXlsx, awardHtml: awardHtml, awardIdx: awardIdx, awardTier: awardTier, awardName: awardName, gradeIdx: gradeIdx, GRADE_ORDER: GRADE_ORDER
   };
 })();

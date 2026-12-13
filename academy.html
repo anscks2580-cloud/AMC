@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>성적·시상 조회 — AMC 안양시 수학경시대회</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="assets/css/amc.css?v=202612092330">
+<link rel="stylesheet" href="assets/css/amc.css?v=202612132100">
 <style>/* 아이폰: 입력 칸이 16px보다 작으면 누를 때 화면이 확대됨 */ @media (max-width:820px){ input, select, textarea { font-size:16px !important; } }</style>
 </head>
 <body class="booth-theme">
@@ -60,6 +60,7 @@
     <!-- 관리자 메뉴 -->
     <div class="tabs" id="admin-tabs" role="tablist" hidden>
       <button role="tab" aria-selected="true" data-tab="view">학원별 보기</button>
+      <button role="tab" aria-selected="false" data-tab="sort">상장 분류</button>
       <button role="tab" aria-selected="false" data-tab="special">특별상 추천</button>
       <button role="tab" aria-selected="false" data-tab="status">학원 계정</button>
     </div>
@@ -87,6 +88,9 @@
         <div class="confirm-box no-print" id="confirm-box"></div>
       </div>
 
+      <!-- 상장 수령 확인 (원장님 / 관리자 학원별 보기) -->
+      <div class="card rc-card" id="rc-card" hidden></div>
+
       <!-- 특별상 추천 (원장님 제출 / 관리자 학원별 보기) -->
       <div class="card special-card no-print" id="special-card" hidden></div>
 
@@ -101,6 +105,50 @@
         <p class="hint legend" id="legend" style="margin:10px 0 0"></p>
       </div>
       <div id="grade-tables"></div>
+    </section>
+
+    <!-- 관리자: 상장 분류 (연합회 분류용 — 상장별 가나다순) -->
+    <section data-panel="sort" hidden>
+      <div class="stats" id="so-stats"></div>
+      <div class="card">
+        <div class="row row-between">
+          <div>
+            <h2 style="margin:0">상장 분류</h2>
+            <p class="hint" style="margin:4px 0 0">상장 한 장이 한 줄입니다(특별상 추천 포함). 상장별로 묶고 그 안에서 학생 이름 가나다순으로 정렬합니다. <b class="dup-txt">⚠ 동명이인</b> 줄은 같은 이름의 수상 학생이 다른 곳에도 있으니 학원·학교·학년을 꼭 확인하세요.</p>
+          </div>
+          <div class="row ac-actions no-print">
+            <button class="btn btn-ochre btn-sm" id="so-xlsx">엑셀 다운로드</button>
+            <button class="btn btn-line btn-sm d-only" onclick="window.print()">인쇄</button>
+          </div>
+        </div>
+        <div class="row filter-row no-print" style="margin-top:14px">
+          <select class="input" id="so-award" style="max-width:240px"></select>
+          <select class="input" id="so-academy" style="max-width:240px"></select>
+          <select class="input" id="so-state" style="max-width:180px">
+            <option value="">수령 상태 전체</option>
+            <option value="u0">연합회 미수령</option>
+            <option value="u1g0">수령 · 학생 미제공</option>
+            <option value="g1">학생 제공 완료</option>
+          </select>
+          <input class="input" id="so-q" placeholder="이름·학교·학원 검색" style="max-width:220px">
+          <label class="row so-dup-only" style="gap:6px;font-size:14px"><input type="checkbox" id="so-dup"> 동명이인만</label>
+        </div>
+        <div class="table-wrap" style="margin-top:16px;max-height:72vh">
+          <table id="so-table" class="rc-table">
+            <thead><tr><th>번호</th><th>학생명</th><th>학년</th><th>학교</th><th>학원</th><th>동명이인</th><th class="rc-act">연합회 수령</th><th class="rc-act">학생 제공</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card no-print">
+        <div class="row row-between">
+          <h2 style="margin:0">비고</h2>
+          <div class="row"><span class="hint" id="so-notes-st"></span><button class="btn btn-sm" id="so-notes-save">비고 저장</button></div>
+        </div>
+        <p class="hint" style="margin:4px 0 10px">상장 분류·전달과 관련해 따로 남길 내용을 자유롭게 적으세요. 관리자·AMC 위원만 보이며, 엑셀에도 함께 들어갑니다.</p>
+        <textarea class="input so-notes" id="so-notes" rows="12" placeholder="예) 동명이인 김민준(○○학원·△△학원) 상장 따로 봉투 / 미수령 학원 연락 일정 / 재발급 요청 등"></textarea>
+      </div>
+      <div class="print-notes" id="so-notes-print"></div>
     </section>
 
     <!-- 관리자: 확인 현황·학원 계정 -->
@@ -233,10 +281,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="assets/js/config.js?v=202612092330"></script>
-<script src="assets/js/app.js?v=202612092330"></script>
-<script src="assets/js/results-common.js?v=202612092330"></script>
-<script src="assets/js/academy.js?v=202612092330"></script>
+<script src="assets/js/config.js?v=202612132100"></script>
+<script src="assets/js/app.js?v=202612132100"></script>
+<script src="assets/js/results-common.js?v=202612132100"></script>
+<script src="assets/js/academy.js?v=202612132100"></script>
 <script>
 /* AMC 앱에서 이 화면을 바로 열었을 때(앱 안 칸이 아니라 전체 화면) 앱으로 돌아가는 단추 */
 (function () {

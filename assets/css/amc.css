@@ -440,3 +440,58 @@ a.ac-name:hover { text-decoration-color: var(--navy); }
 .sp-opt.off { opacity: .45; cursor: not-allowed; }
 .sp-opt input { width: 18px; height: 18px; flex: none; accent-color: #b8860b; }
 .sp-p { margin-bottom: 4px; }
+
+/* ================= 상장 수령 확인 · 상장 분류 ================= */
+.rc-card { border: 2px solid var(--navy); }
+.rc-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rc-sum { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rc-sum .tag { font-size: 13px; padding: 3px 10px; }
+.rc-table td { vertical-align: middle; }
+.rc-table tbody tr:hover td { background: #f7f9fc; }
+.rc-table tr.dup td, .rc-table tr.dup:hover td { background: #fff4cc; }
+.rc-table tr.dup td:first-child { box-shadow: inset 5px 0 0 #e0a100; }
+.dup-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #ffd95a; color: #5c3d00; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.dup-txt { color: #9a6b00; background: #fff1b8; padding: 0 4px; border-radius: 3px; }
+.rc-table .rc-nm b { font-size: 15px; }
+th.rc-act, td.rc-act { text-align: center; width: 1%; }
+.rc-btn { min-width: 118px; min-height: 38px; padding: 4px 12px; border-radius: 8px; border: 1.5px solid var(--line-strong); background: #fff; color: var(--navy);
+  font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.rc-btn:hover { background: var(--bg); }
+.rc-btn.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+.rc-btn.give.on { background: #6b3fb5; border-color: #6b3fb5; }
+.rc-btn small { font-size: 10.5px; font-weight: 600; opacity: .9; margin-top: 1px; }
+.so-group td { background: var(--sky) !important; font-weight: 900; color: var(--navy); font-size: 15px; padding: 9px 12px; position: sticky; top: 38px; z-index: 1; }
+.so-group small { font-weight: 600; color: var(--muted); margin-left: 6px; font-size: 12px; }
+td.so-no { color: var(--muted); width: 1%; }
+.so-dup-only { white-space: nowrap; }
+.so-notes { width: 100%; min-height: 240px; font-size: 15px; line-height: 1.65; resize: vertical; }
+.print-notes { display: none; }
+@media print {
+  .rc-btn { border: 0; min-width: 0; min-height: 0; padding: 0; background: none !important; color: #000 !important; font-size: 10px; }
+  .rc-table tr.dup td { background: #fff4cc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .so-group td { position: static; }
+  .print-notes:not(:empty) { display: block; white-space: pre-wrap; border: 1px solid #999; padding: 10px; margin-top: 12px; font-size: 12px; }
+  .print-notes:not(:empty)::before { content: "비고"; display: block; font-weight: 800; margin-bottom: 4px; }
+  #rc-card { display: none !important; }
+}
+@media (max-width: 640px) {
+  /* 표 → 한 장씩 카드 */
+  .table-wrap:has(.rc-table) { border: 0; max-height: none !important; overflow: visible; }
+  .rc-table thead { display: none; }
+  .rc-table, .rc-table tbody { display: block; }
+  .rc-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+  .rc-table td { display: block; padding: 0; border: 0; white-space: normal; background: none; }
+  .rc-table tr.dup td:first-child { box-shadow: none; }
+  .rc-table tr.dup { background: #fff4cc; box-shadow: inset 5px 0 0 #e0a100; border-radius: 6px; }
+  .rc-table .rc-aw, .rc-table .rc-nm { grid-column: 1 / -1; }
+  .rc-table .rc-sc, .rc-table .rc-gr, .rc-table .so-ac { font-size: 13px; color: var(--muted); }
+  .rc-table td.rc-act { width: auto; }
+  .rc-table .rc-btn { width: 100%; min-width: 0; min-height: 44px; }
+  .rc-table .so-no { display: none; }
+  .rc-table .so-dup:empty { display: none; }
+  .rc-table .so-dup, .rc-table .so-ac { grid-column: 1 / -1; }
+  .rc-table tr.so-group { display: block; padding: 0; position: sticky; top: 0; z-index: 2; }
+  .rc-table tr.so-group td { position: static; border-radius: 6px; }
+  .so-dup-only { grid-column: 1 / -1; }
+  .rc-sum { width: 100%; }
+}
