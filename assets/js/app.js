@@ -67,11 +67,12 @@
   var ACADEMY_DOMAIN = "amc.fanmath.co.kr";
   /* 이름이 바뀐 학원: 성적·계정·수령 기록은 처음 이름(학원 ID)에 그대로 묶어 두고, 화면·엑셀에는 새 이름으로 보임.
      로그인·성적 업로드는 새 이름과 처음 이름 둘 다 같은 학원으로 인식 */
-  var ACADEMY_RENAMED = { "주선생영수학학원": "지앤탑학원" };
+  var ACADEMY_RENAMED = { "주선생영수학학원": "지엔탑학원" };
   /* 다른 이름으로 따로 들어와 있던 같은 학원: { 없앨 학원ID: 합쳐질 학원ID } */
   var ACADEMY_MERGED = { "지엔탑학원": "주선생영수학학원" };
   function academyId(name) {
     var n = normName(String(name || "").normalize("NFC"));
+    if (n === "지앤탑학원") n = "지엔탑학원";   /* 잘못 적기 쉬운 이름 */
     if (ACADEMY_MERGED[n]) return ACADEMY_MERGED[n];
     for (var id in ACADEMY_RENAMED) if (ACADEMY_RENAMED[id] === n) return id;
     return normName(name);
