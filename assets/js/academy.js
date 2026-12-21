@@ -13,10 +13,14 @@
 
   /* 이름이 바뀐 학원은 읽어 올 때 새 이름으로 바꿔 둠 */
   function relabel(o, id, field) { if (o && id) o[field] = A.academyLabel(id, o[field]); return o; }
-  function readResult(d) { var r = d.data(); return relabel(r, r.academyId, "academy"); }
+  function readResult(d) {
+    var r = d.data();
+    if (isAdmin && A.ACADEMY_MERGED[r.academyId]) r.academyId = A.ACADEMY_MERGED[r.academyId];
+    return relabel(r, r.academyId, "academy");
+  }
 
   /* ---------- 전체 화면 바둑판 배경 (포토부스) ---------- */
-  var BG_NAMES = ["가람스카이수학학원", "강의하는아이들", "대시나루국어학원", "대치레몬", "동일학원", "두드림창의수학학원", "리더스학원", "민단수학과학학원", "바른길수학학원", "백년대계학림학원", "생각이반짝창의수학", "송우찬수학학원", "수학이만드는세상학원", "스카이학원", "유수하수학학원", "지앤탑학원", "지엔탑학원", "평촌다수인수학학원", "한빛주니어학원", "한빛학원", "G1230수학학원", "G1230안양캠퍼스", "JTD수학과학학원"];
+  var BG_NAMES = ["가람스카이수학학원", "강의하는아이들", "대시나루국어학원", "대치레몬", "동일학원", "두드림창의수학학원", "리더스학원", "민단수학과학학원", "바른길수학학원", "백년대계학림학원", "생각이반짝창의수학", "송우찬수학학원", "수학이만드는세상학원", "스카이학원", "유수하수학학원", "지앤탑학원", "평촌다수인수학학원", "한빛주니어학원", "한빛학원", "G1230수학학원", "G1230안양캠퍼스", "JTD수학과학학원"];
   /* 바둑판은 윗부분 띠 바로 아래에서 시작해 페이지 끝까지 (함께 스크롤) */
   var gridKey = "";
   function drawGrid() {
@@ -56,7 +60,11 @@
     if (!id || !pw) { A.show($("#gate-msg"), "아이디와 비밀번호를 입력하세요.", "err"); return; }
     btn.disabled = true;
     var hangulId = /[^\x00-\x7f]/.test(id);
-    A.loginEmail(id).then(function (email) { return auth.signInWithEmailAndPassword(email, A.authPw(pw)); }).catch(function (err) {
+    A.loginEmails(id).then(function (emails) {
+      return emails.slice(1).reduce(function (p, email) {
+        return p.catch(function (err) { return auth.signInWithEmailAndPassword(email, A.authPw(pw)).catch(function () { throw err; }); });
+      }, auth.signInWithEmailAndPassword(emails[0], A.authPw(pw)));
+    }).catch(function (err) {
       /* 학원 계정이 아니면 AMC 위원 계정(아이디 = 이름)으로 다시 시도 */
       if (!hangulId || !/password|credential|user-not-found|invalid-email|INVALID_LOGIN/i.test(err.code + err.message)) throw err;
       return A.staffEmail(id).then(function (email) { return auth.signInWithEmailAndPassword(email, A.authPw(pw)); }).catch(function () { throw err; });
@@ -147,6 +155,7 @@
     bindStatus(); bindUpload(); bindSettings();
 
     bindSort();
+    mergeAcademies();
     /* 탭을 바꾸면 그 화면을 최신 내용으로 다시 그림 */
     $$("[data-tab]").forEach(function (b) {
       b.addEventListener("click", function () { if (b.dataset.tab === "view") render(); if (b.dataset.tab === "sort") renderSort(); });
@@ -164,12 +173,37 @@
       dupDocs = {}; snap.docs.forEach(function (d) { dupDocs[d.id] = d.data(); });
       loaded.dup = true; syncDup();
     }, function (err) { console.warn("동명이인 표시 읽기 실패 (규칙 확인)", err); });
-    db.collection("academies").onSnapshot(function (snap) { academies = {}; snap.docs.forEach(function (d) { academies[d.id] = relabel(d.data(), d.id, "name"); }); renderStatus(); }, onErr);
+    db.collection("academies").onSnapshot(function (snap) { academies = {}; snap.docs.forEach(function (d) { if (A.ACADEMY_MERGED[d.id]) return; academies[d.id] = relabel(d.data(), d.id, "name"); }); renderStatus(); }, onErr);
     db.collection("academyUsers").onSnapshot(function (snap) { acUsers = {}; snap.docs.forEach(function (d) { acUsers[d.id] = d.data(); }); renderStatus(); }, onErr);
     db.collection("confirms").onSnapshot(function (snap) { confirms = {}; snap.docs.forEach(function (d) { confirms[d.id] = d.data(); }); renderStatus(); render(); fillPicker(); }, onErr);
     db.collection("specialPicks").onSnapshot(function (snap) { picks = {}; snap.docs.forEach(function (d) { picks[d.id] = relabel(d.data(), d.id, "name"); }); loaded.picks = true; renderSpecialAdmin(); renderSpecial(); renderReceipt(); renderSort(); syncDup(); }, function (err) { console.warn("특별상 추천 읽기 실패 (규칙 확인)", err); loaded.picks = true; syncDup(); });
     $("#sp-xlsx").addEventListener("click", exportPicks);
     db.collection("settings").doc("results").onSnapshot(function (d) { cfg = d.exists ? d.data() : {}; fillSettings(); render(); }, onErr);
+  }
+  /* 합쳐진 학원: 성적·상장 수령 기록·원장 계정 연결을 한 학원으로 옮김 (관리자가 열 때 한 번, 이미 옮겼으면 아무것도 안 함) */
+  function mergeAcademies() {
+    Object.keys(A.ACADEMY_MERGED).forEach(function (from) {
+      var to = A.ACADEMY_MERGED[from];
+      Promise.all([
+        db.collection("results").where("academyId", "==", from).get(),
+        db.collection("receipts").doc(from).get(),
+        db.collection("academyUsers").where("academyId", "==", from).get(),
+        db.collection("academies").doc(from).get(),
+        db.collection("academies").doc(to).get()
+      ]).then(function (g) {
+        var b = db.batch(), n = 0, items = g[1].exists && !g[1].data().mergedInto ? g[1].data().items : null;
+        g[0].docs.forEach(function (d) { b.update(d.ref, { academyId: to, academyIdBefore: from }); n++; });
+        if (items) {
+          b.set(db.collection("receipts").doc(to), { items: items, name: A.academyLabel(to, to), uid: auth.currentUser.uid, updatedAt: firebase.firestore.Timestamp.now() }, { merge: true });
+          b.set(db.collection("receipts").doc(from), { mergedInto: to }, { merge: true }); n++;
+        }
+        if (g[4].exists) {
+          g[2].docs.forEach(function (d) { b.update(d.ref, { academyId: to, academyIdBefore: from }); n++; });
+          if (g[3].exists && !g[3].data().mergedInto) { b.update(g[3].ref, { revoked: true, mergedInto: to }); n++; }
+        }
+        return n ? b.commit() : null;
+      }).catch(function (err) { console.warn("학원 합치기 실패", err); });
+    });
   }
   function onErr(err) {
     console.error(err);
@@ -470,7 +504,7 @@
 
   /* ================= 상장 수령 확인 · 상장 분류 =================
      상장 한 장 = 한 줄 (일반 상장 + 특별상 추천). 연합회는 상장별로 묶고 그 안에서 이름 가나다순으로 분류
-     receipts/{학원ID}.items[상장키] = { union: 연합회 수령 시각, given: 학생 제공 시각 }  (개인접수는 학원ID "_개인접수")
+     receipts/{학원ID}.items[상장키] = { sorted: 분류완료 시각(관리자만), union: 연합회 수령 시각, given: 학생 제공 시각 }  (개인접수는 학원ID "_개인접수")
      dupNames/{학원ID}.items[상장키] = { n, other, same } — 원장님은 다른 학원 성적을 못 읽으므로 관리자 화면이 자동으로 만들어 둠 */
   var receipts = {}, dupDocs = {}, rcBlocked = false, loaded = { results: false, picks: false, dup: false };
   var PERSONAL = "_개인접수";
@@ -546,17 +580,20 @@
     return (d && d.items && d.items[row.key]) || {};
   }
   function short(ts) { return ts ? fmt(ts).slice(5).replace("-", ".") : ""; }
-  function rcBtns(row) {
+  /* withSorted: 관리자 「상장 분류」 화면에서만 앞에 분류완료 버튼을 붙임 */
+  function rcBtns(row, withSorted) {
     var st = rcOf(row);
-    return '<td class="rc-act rc-u"><button type="button" class="rc-btn' + (st.union ? " on" : "") + '" data-rc="union" data-key="' + esc(row.key) + '">' +
+    return (withSorted ? '<td class="rc-act rc-s"><button type="button" class="rc-btn sorted' + (st.sorted ? " on" : "") + '" data-rc="sorted" data-key="' + esc(row.key) + '">' +
+        (st.sorted ? "✓ 분류완료<small>" + esc(short(st.sorted)) + "</small>" : "분류완료") + "</button></td>" : "") +
+      '<td class="rc-act rc-u"><button type="button" class="rc-btn' + (st.union ? " on" : "") + '" data-rc="union" data-key="' + esc(row.key) + '">' +
         (st.union ? "✓ 수령완료<small>" + esc(short(st.union)) + "</small>" : "연합회 수령완료") + "</button></td>" +
       '<td class="rc-act rc-g"><button type="button" class="rc-btn give' + (st.given ? " on" : "") + '" data-rc="given" data-key="' + esc(row.key) + '">' +
         (st.given ? "✓ 제공완료<small>" + esc(short(st.given)) + "</small>" : "학생 제공 완료") + "</button></td>";
   }
   function rcCount(rows) {
-    var u = 0, g = 0;
-    rows.forEach(function (r) { var s = rcOf(r); if (s.union) u++; if (s.given) g++; });
-    return { u: u, g: g };
+    var o = 0, u = 0, g = 0;
+    rows.forEach(function (r) { var s = rcOf(r); if (s.sorted) o++; if (s.union) u++; if (s.given) g++; });
+    return { o: o, u: u, g: g };
   }
   var rcIndex = {};
   function indexRows(rows) { rows.forEach(function (r) { rcIndex[r.key] = r; }); }
@@ -587,7 +624,7 @@
     var btn = e.target.closest("[data-rc]"); if (!btn) return;
     var row = rcIndex[btn.dataset.key]; if (!row) return;
     var field = btn.dataset.rc, st = rcOf(row), on = !st[field];
-    var label = field === "union" ? "연합회 수령완료" : "학생 제공 완료";
+    var label = { sorted: "분류완료", union: "연합회 수령완료", given: "학생 제공 완료" }[field];
     var who = row.name + " (" + [row.grade, row.school].filter(Boolean).join(" · ") + ") — " + row.awardName;
     if (!on && !confirm(who + "\n\n「" + label + "」 표시를 취소할까요?" + (field === "union" && st.given ? "\n(학생 제공 완료 표시도 함께 취소됩니다)" : ""))) return;
     saveRc([row], field, on);
@@ -694,6 +731,8 @@
       if (ac && (r.academyId || "!") !== ac) return false;
       if (dupOnly && !dupOf(r)) return false;
       var s = rcOf(r);
+      if (st === "o0" && s.sorted) return false;
+      if (st === "o1" && !s.sorted) return false;
       if (st === "u0" && s.union) return false;
       if (st === "u1g0" && (!s.union || s.given)) return false;
       if (st === "g1" && !s.given) return false;
@@ -729,6 +768,7 @@
     var c = rcCount(all), dups = all.filter(dupOf).length;
     $("#so-stats").innerHTML =
       '<div class="stat"><b>' + all.length + '</b><span>상장 전체</span></div>' +
+      '<div class="stat"><b style="color:#1769aa">' + c.o + '</b><span>분류 완료</span></div>' +
       '<div class="stat"><b style="color:var(--ok)">' + c.u + '</b><span>연합회 수령</span></div>' +
       '<div class="stat"><b style="color:var(--warn)">' + (all.length - c.u) + '</b><span>연합회 미수령</span></div>' +
       '<div class="stat"><b style="color:#6b3fb5">' + c.g + '</b><span>학생 제공 완료</span></div>' +
@@ -736,31 +776,31 @@
     var byAc = soMode === "academy";
     var html = soGroups(rows).map(function (g) {
       var gc = rcCount(g.rows), c2 = byAc ? "var(--navy)" : AWARD_COLOR(g.award);
-      return '<tr class="so-group"><td colspan="8" style="border-left:5px solid ' + c2 + '">' + (byAc ? esc(g.name) : (g.tier ? esc(g.tier) + " · " : "") + esc(g.awardName)) +
-        ' <small>' + g.rows.length + "장 · 수령 " + gc.u + " · 제공 " + gc.g + "</small></td></tr>" +
+      return '<tr class="so-group"><td colspan="9" style="border-left:5px solid ' + c2 + '">' + (byAc ? esc(g.name) : (g.tier ? esc(g.tier) + " · " : "") + esc(g.awardName)) +
+        ' <small>' + g.rows.length + "장 · 분류 " + gc.o + " · 수령 " + gc.u + " · 제공 " + gc.g + "</small></td></tr>" +
         g.rows.map(function (r, i) {
           var d = dupOf(r);
           return '<tr class="' + (d ? "dup" : "") + '"><td class="num so-no">' + (i + 1) + "</td>" +
             '<td class="rc-nm"><b>' + esc(r.name) + '</b>' + (byAc ? '<div class="so-aw">' + R.awardHtml(r.award) + "</div>" : "") + "</td>" +
             '<td class="rc-gr">' + esc(r.grade) + '</td><td class="rc-sc">' + esc(r.school) + '</td><td class="so-ac">' + (r.academyId ? esc(r.academy) : '<span class="hint">' + esc(r.academy) + "</span>") + "</td>" +
-            '<td class="so-dup">' + (d ? dupBadge(d, true) : "") + "</td>" + rcBtns(r) + "</tr>";
+            '<td class="so-dup">' + (d ? dupBadge(d, true) : "") + "</td>" + rcBtns(r, true) + "</tr>";
         }).join("");
     }).join("");
-    $("#so-table tbody").innerHTML = html || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">' + (all.length ? "조건에 맞는 상장이 없습니다." : "상장 받은 학생이 없습니다. 성적을 먼저 올리세요.") + "</td></tr>";
+    $("#so-table tbody").innerHTML = html || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">' + (all.length ? "조건에 맞는 상장이 없습니다." : "상장 받은 학생이 없습니다. 성적을 먼저 올리세요.") + "</td></tr>";
   }
   function AWARD_COLOR(a) { var m = /color:([^"]+)"/.exec(R.awardHtml(a)); return m ? m[1] : "var(--navy)"; }
 
   function exportSort() {
     dupCache = null;
     var all = certRows(), rows = sortFiltered(all), notes = $("#so-notes").value.trim();
-    var head = ["연번", "상격", "상장", soMode === "academy" ? "학원 내 번호" : "상장 내 번호", "성명", "학년", "학교", "학원", "동명이인", "연합회 수령", "학생 제공"];
+    var head = ["연번", "상격", "상장", soMode === "academy" ? "학원 내 번호" : "상장 내 번호", "성명", "학년", "학교", "학원", "동명이인", "분류", "연합회 수령", "학생 제공"];
     var aoa = [head], n = 0;
     soGroups(rows).forEach(function (g) {
       g.rows.forEach(function (r, i) {
         var d = dupOf(r), s = rcOf(r);
         aoa.push([++n, r.tier, r.awardName, i + 1, r.name, r.grade, r.school, r.academy,
           d ? "동명이인 (" + [d.where.join(", "), d.same ? "같은 학원 안" : ""].filter(Boolean).join(" · ") + ")" : "",
-          s.union ? "완료 " + fmt(s.union).slice(5) : "", s.given ? "완료 " + fmt(s.given).slice(5) : ""]);
+          s.sorted ? "완료 " + fmt(s.sorted).slice(5) : "", s.union ? "완료 " + fmt(s.union).slice(5) : "", s.given ? "완료 " + fmt(s.given).slice(5) : ""]);
       });
     });
     var merges = [];
@@ -770,16 +810,16 @@
     aoa.push([notes || ""]);
     merges.push({ s: { r: aoa.length - 1, c: 0 }, e: { r: aoa.length - 1, c: head.length - 1 } });
     var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [{ wch: 6 }, { wch: 7 }, { wch: 26 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 16 }, { wch: 16 }];
+    ws["!cols"] = [{ wch: 6 }, { wch: 7 }, { wch: 26 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
     ws["!merges"] = merges;
     ws["!rows"] = []; ws["!rows"][aoa.length - 1] = { hpt: Math.min(400, 20 * Math.max(3, notes.split("\n").length + 1)) };
     var cell = ws[XLSX.utils.encode_cell({ r: aoa.length - 1, c: 0 })];
     if (cell) cell.s = { alignment: { wrapText: true, vertical: "top" } };
     XLSX.utils.book_append_sheet(wb, ws, "상장 분류 " + rows.length + "장");
     /* 상장별 집계 */
-    var sum = [["상격", "상장", "매수", "연합회 수령", "학생 제공", "동명이인"]];
-    groupByAward(all).forEach(function (g) { var gc = rcCount(g.rows); sum.push([g.tier, g.awardName, g.rows.length, gc.u, gc.g, g.rows.filter(dupOf).length]); });
-    var ws2 = XLSX.utils.aoa_to_sheet(sum); ws2["!cols"] = [{ wch: 8 }, { wch: 28 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
+    var sum = [["상격", "상장", "매수", "분류", "연합회 수령", "학생 제공", "동명이인"]];
+    groupByAward(all).forEach(function (g) { var gc = rcCount(g.rows); sum.push([g.tier, g.awardName, g.rows.length, gc.o, gc.u, gc.g, g.rows.filter(dupOf).length]); });
+    var ws2 = XLSX.utils.aoa_to_sheet(sum); ws2["!cols"] = [{ wch: 8 }, { wch: 28 }, { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, ws2, "상장별 집계");
     XLSX.writeFile(wb, "AMC_상장분류_" + fmt(new Date()).replace(/[-: ]/g, "").slice(0, 8) + ".xlsx");
   }
