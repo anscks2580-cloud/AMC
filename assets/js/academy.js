@@ -11,8 +11,12 @@
 
   var isAdmin = false, me = null, cfg = {}, results = [], academies = {}, acUsers = {}, confirms = {}, picks = {}, view = "";
 
+  /* 이름이 바뀐 학원은 읽어 올 때 새 이름으로 바꿔 둠 */
+  function relabel(o, id, field) { if (o && id) o[field] = A.academyLabel(id, o[field]); return o; }
+  function readResult(d) { var r = d.data(); return relabel(r, r.academyId, "academy"); }
+
   /* ---------- 전체 화면 바둑판 배경 (포토부스) ---------- */
-  var BG_NAMES = ["가람스카이수학학원", "강의하는아이들", "대시나루국어학원", "대치레몬", "동일학원", "두드림창의수학학원", "리더스학원", "민단수학과학학원", "바른길수학학원", "백년대계학림학원", "생각이반짝창의수학", "송우찬수학학원", "수학이만드는세상학원", "스카이학원", "유수하수학학원", "주선생영수학학원", "지엔탑학원", "평촌다수인수학학원", "한빛주니어학원", "한빛학원", "G1230수학학원", "G1230안양캠퍼스", "JTD수학과학학원"];
+  var BG_NAMES = ["가람스카이수학학원", "강의하는아이들", "대시나루국어학원", "대치레몬", "동일학원", "두드림창의수학학원", "리더스학원", "민단수학과학학원", "바른길수학학원", "백년대계학림학원", "생각이반짝창의수학", "송우찬수학학원", "수학이만드는세상학원", "스카이학원", "유수하수학학원", "지앤탑학원", "지엔탑학원", "평촌다수인수학학원", "한빛주니어학원", "한빛학원", "G1230수학학원", "G1230안양캠퍼스", "JTD수학과학학원"];
   /* 바둑판은 윗부분 띠 바로 아래에서 시작해 페이지 끝까지 (함께 스크롤) */
   var gridKey = "";
   function drawGrid() {
@@ -90,7 +94,7 @@
   function startAcademy(user) {
     db.collection("academyUsers").doc(user.uid).get().then(function (d) {
       if (!d.exists) { showClosed("사용할 수 없는 계정입니다", "계정이 해제되었거나 아직 연결되지 않았습니다. AMC 위원회에 문의해 주세요."); return null; }
-      me = d.data();
+      me = d.data(); relabel(me, me.academyId, "name");
       $("[data-who]").textContent = me.name;
       if (!me.pwChangedAt) openPw(true);
       return db.collection("settings").doc("results").get();
@@ -105,7 +109,7 @@
       ]);
     }).then(function (res) {
       if (!res) return;
-      results = R.sortResults(res[0].docs.map(function (d) { return d.data(); }));
+      results = R.sortResults(res[0].docs.map(readResult));
       if (res[1] && res[1].exists) confirms[me.academyId] = res[1].data();
       if (res[2] === "blocked") pickBlocked = true;
       else if (res[2] && res[2].exists) picks[me.academyId] = res[2].data();
@@ -148,7 +152,7 @@
       b.addEventListener("click", function () { if (b.dataset.tab === "view") render(); if (b.dataset.tab === "sort") renderSort(); });
     });
     db.collection("results").onSnapshot(function (snap) {
-      results = R.sortResults(snap.docs.map(function (d) { return d.data(); }));
+      results = R.sortResults(snap.docs.map(readResult));
       loaded.results = true;
       fillPicker(); setupFilters(); render(); renderStatus(); renderSort(); syncDup();
     }, onErr);
@@ -160,10 +164,10 @@
       dupDocs = {}; snap.docs.forEach(function (d) { dupDocs[d.id] = d.data(); });
       loaded.dup = true; syncDup();
     }, function (err) { console.warn("동명이인 표시 읽기 실패 (규칙 확인)", err); });
-    db.collection("academies").onSnapshot(function (snap) { academies = {}; snap.docs.forEach(function (d) { academies[d.id] = d.data(); }); renderStatus(); }, onErr);
+    db.collection("academies").onSnapshot(function (snap) { academies = {}; snap.docs.forEach(function (d) { academies[d.id] = relabel(d.data(), d.id, "name"); }); renderStatus(); }, onErr);
     db.collection("academyUsers").onSnapshot(function (snap) { acUsers = {}; snap.docs.forEach(function (d) { acUsers[d.id] = d.data(); }); renderStatus(); }, onErr);
     db.collection("confirms").onSnapshot(function (snap) { confirms = {}; snap.docs.forEach(function (d) { confirms[d.id] = d.data(); }); renderStatus(); render(); fillPicker(); }, onErr);
-    db.collection("specialPicks").onSnapshot(function (snap) { picks = {}; snap.docs.forEach(function (d) { picks[d.id] = d.data(); }); loaded.picks = true; renderSpecialAdmin(); renderSpecial(); renderReceipt(); renderSort(); syncDup(); }, function (err) { console.warn("특별상 추천 읽기 실패 (규칙 확인)", err); loaded.picks = true; syncDup(); });
+    db.collection("specialPicks").onSnapshot(function (snap) { picks = {}; snap.docs.forEach(function (d) { picks[d.id] = relabel(d.data(), d.id, "name"); }); loaded.picks = true; renderSpecialAdmin(); renderSpecial(); renderReceipt(); renderSort(); syncDup(); }, function (err) { console.warn("특별상 추천 읽기 실패 (규칙 확인)", err); loaded.picks = true; syncDup(); });
     $("#sp-xlsx").addEventListener("click", exportPicks);
     db.collection("settings").doc("results").onSnapshot(function (d) { cfg = d.exists ? d.data() : {}; fillSettings(); render(); }, onErr);
   }
@@ -634,7 +638,18 @@
   $("#rc-card").addEventListener("click", onRcClick);
 
   /* ---- 관리자: 상장 분류 탭 ---- */
+  var soMode = "award";   /* award = 상장별, academy = 학원별 */
+  try { if (localStorage.getItem("amc.soMode") === "academy") soMode = "academy"; } catch (e) {}
+  function markMode() { $$("[data-so-mode]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.soMode === soMode); }); }
   function bindSort() {
+    markMode();
+    $$("[data-so-mode]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        soMode = b.dataset.soMode;
+        try { localStorage.setItem("amc.soMode", soMode); } catch (e) {}
+        markMode(); renderSort();
+      });
+    });
     ["#so-award", "#so-academy", "#so-state", "#so-dup"].forEach(function (s) { $(s).addEventListener("change", renderSort); });
     $("#so-q").addEventListener("input", renderSort);
     $("#so-table").addEventListener("click", onRcClick);
@@ -694,6 +709,18 @@
     });
     return out;
   }
+  /* 학원별: 학원 이름 가나다순(개인접수는 맨 뒤), 학원 안에서는 상장 순서 → 이름 가나다순 그대로 */
+  function groupByAcademy(rows) {
+    var map = {};
+    rows.forEach(function (r) {
+      var id = r.academyId || "!";
+      (map[id] = map[id] || { id: id, name: r.academyId ? r.academy : "개인접수", rows: [] }).rows.push(r);
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      return (a.id === "!") - (b.id === "!") || a.name.localeCompare(b.name, "ko");
+    });
+  }
+  function soGroups(rows) { return soMode === "academy" ? groupByAcademy(rows) : groupByAward(rows); }
   function renderSort() {
     if (!isAdmin) return;
     dupCache = null;
@@ -706,14 +733,15 @@
       '<div class="stat"><b style="color:var(--warn)">' + (all.length - c.u) + '</b><span>연합회 미수령</span></div>' +
       '<div class="stat"><b style="color:#6b3fb5">' + c.g + '</b><span>학생 제공 완료</span></div>' +
       '<div class="stat"><b style="color:#b07d00">' + dups + '</b><span>동명이인 주의</span></div>';
-    var html = groupByAward(rows).map(function (g) {
-      var gc = rcCount(g.rows), c2 = AWARD_COLOR(g.award);
-      return '<tr class="so-group"><td colspan="8" style="border-left:5px solid ' + c2 + '">' + (g.tier ? esc(g.tier) + " · " : "") + esc(g.awardName) +
+    var byAc = soMode === "academy";
+    var html = soGroups(rows).map(function (g) {
+      var gc = rcCount(g.rows), c2 = byAc ? "var(--navy)" : AWARD_COLOR(g.award);
+      return '<tr class="so-group"><td colspan="8" style="border-left:5px solid ' + c2 + '">' + (byAc ? esc(g.name) : (g.tier ? esc(g.tier) + " · " : "") + esc(g.awardName)) +
         ' <small>' + g.rows.length + "장 · 수령 " + gc.u + " · 제공 " + gc.g + "</small></td></tr>" +
         g.rows.map(function (r, i) {
           var d = dupOf(r);
           return '<tr class="' + (d ? "dup" : "") + '"><td class="num so-no">' + (i + 1) + "</td>" +
-            '<td class="rc-nm"><b>' + esc(r.name) + '</b></td>' +
+            '<td class="rc-nm"><b>' + esc(r.name) + '</b>' + (byAc ? '<div class="so-aw">' + R.awardHtml(r.award) + "</div>" : "") + "</td>" +
             '<td class="rc-gr">' + esc(r.grade) + '</td><td class="rc-sc">' + esc(r.school) + '</td><td class="so-ac">' + (r.academyId ? esc(r.academy) : '<span class="hint">' + esc(r.academy) + "</span>") + "</td>" +
             '<td class="so-dup">' + (d ? dupBadge(d, true) : "") + "</td>" + rcBtns(r) + "</tr>";
         }).join("");
@@ -725,9 +753,9 @@
   function exportSort() {
     dupCache = null;
     var all = certRows(), rows = sortFiltered(all), notes = $("#so-notes").value.trim();
-    var head = ["연번", "상격", "상장", "상장 내 번호", "성명", "학년", "학교", "학원", "동명이인", "연합회 수령", "학생 제공"];
+    var head = ["연번", "상격", "상장", soMode === "academy" ? "학원 내 번호" : "상장 내 번호", "성명", "학년", "학교", "학원", "동명이인", "연합회 수령", "학생 제공"];
     var aoa = [head], n = 0;
-    groupByAward(rows).forEach(function (g) {
+    soGroups(rows).forEach(function (g) {
       g.rows.forEach(function (r, i) {
         var d = dupOf(r), s = rcOf(r);
         aoa.push([++n, r.tier, r.awardName, i + 1, r.name, r.grade, r.school, r.academy,
@@ -904,7 +932,7 @@
       if (prompt(n + "개 학원의 비밀번호를 모두 새 난수로 바꿉니다.\n원장님들이 쓰던 비밀번호는 더 이상 쓸 수 없게 됩니다.\n진행하려면 '재발급'이라고 입력하세요.") !== "재발급") return;
       var btn = $("#ac-reset-all"); btn.disabled = true; btn.textContent = "재발급 중… (1분 정도)";
       firebase.app().functions("asia-northeast3").httpsCallable("resetAcademyPassword", { timeout: 300000 })({ all: true }).then(function (res) {
-        var list = (res.data.results || []).sort(function (a, b) { return a.name.localeCompare(b.name, "ko"); });
+        var list = (res.data.results || []).map(function (r) { return relabel(r, r.academyId, "name"); }).sort(function (a, b) { return a.name.localeCompare(b.name, "ko"); });
         var rows = list.map(function (r) {
           return { 학원: r.name, 아이디: r.academyId, "새 비밀번호": r.password, "보낼 문구": guideText(r.name, r.academyId, r.password) };
         });

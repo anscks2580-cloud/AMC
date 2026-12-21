@@ -462,6 +462,10 @@ th.rc-act, td.rc-act { text-align: center; width: 1%; }
 .rc-btn small { font-size: 10.5px; font-weight: 600; opacity: .9; margin-top: 1px; }
 .so-group td { background: var(--sky) !important; font-weight: 900; color: var(--navy); font-size: 15px; padding: 9px 12px; position: sticky; top: 38px; z-index: 1; }
 .so-group small { font-weight: 600; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.so-mode { display: flex; max-width: 360px; margin-top: 14px; border: 1.5px solid var(--navy); border-radius: 8px; overflow: hidden; }
+.so-mode button { flex: 1; min-height: 44px; border: 0; background: #fff; color: var(--navy); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.so-mode button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.so-aw { margin-top: 2px; font-size: 13px; }
 td.so-no { color: var(--muted); width: 1%; }
 .so-dup-only { white-space: nowrap; }
 .so-notes { width: 100%; min-height: 240px; font-size: 15px; line-height: 1.65; resize: vertical; }
@@ -492,6 +496,7 @@ td.so-no { color: var(--muted); width: 1%; }
   .rc-table .so-dup, .rc-table .so-ac { grid-column: 1 / -1; }
   .rc-table tr.so-group { display: block; padding: 0; position: sticky; top: 0; z-index: 2; }
   .rc-table tr.so-group td { position: static; border-radius: 6px; }
+  .so-mode { max-width: none; }
   .so-dup-only { grid-column: 1 / -1; }
   .rc-sum { width: 100%; }
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>성적·시상 조회 — AMC 안양시 수학경시대회</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="assets/css/amc.css?v=202612132100">
+<link rel="stylesheet" href="assets/css/amc.css?v=202612210940">
 <style>/* 아이폰: 입력 칸이 16px보다 작으면 누를 때 화면이 확대됨 */ @media (max-width:820px){ input, select, textarea { font-size:16px !important; } }</style>
 </head>
 <body class="booth-theme">
@@ -114,12 +114,16 @@
         <div class="row row-between">
           <div>
             <h2 style="margin:0">상장 분류</h2>
-            <p class="hint" style="margin:4px 0 0">상장 한 장이 한 줄입니다(특별상 추천 포함). 상장별로 묶고 그 안에서 학생 이름 가나다순으로 정렬합니다. <b class="dup-txt">⚠ 동명이인</b> 줄은 같은 이름의 수상 학생이 다른 곳에도 있으니 학원·학교·학년을 꼭 확인하세요.</p>
+            <p class="hint" style="margin:4px 0 0">상장 한 장이 한 줄입니다(특별상 추천 포함). 아래 버튼으로 <b>상장별</b>·<b>학원별</b> 정렬을 바꿀 수 있고, 엑셀·인쇄도 고른 순서대로 나옵니다. <b class="dup-txt">⚠ 동명이인</b> 줄은 같은 이름의 수상 학생이 다른 곳에도 있으니 학원·학교·학년을 꼭 확인하세요.</p>
           </div>
           <div class="row ac-actions no-print">
             <button class="btn btn-ochre btn-sm" id="so-xlsx">엑셀 다운로드</button>
             <button class="btn btn-line btn-sm d-only" onclick="window.print()">인쇄</button>
           </div>
+        </div>
+        <div class="so-mode no-print" role="group" aria-label="정렬 방법">
+          <button type="button" data-so-mode="award" aria-pressed="true">상장별 정렬</button>
+          <button type="button" data-so-mode="academy" aria-pressed="false">학원별 정렬</button>
         </div>
         <div class="row filter-row no-print" style="margin-top:14px">
           <select class="input" id="so-award" style="max-width:240px"></select>
@@ -281,10 +285,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="assets/js/config.js?v=202612132100"></script>
-<script src="assets/js/app.js?v=202612132100"></script>
-<script src="assets/js/results-common.js?v=202612132100"></script>
-<script src="assets/js/academy.js?v=202612132100"></script>
+<script src="assets/js/config.js?v=202612210940"></script>
+<script src="assets/js/app.js?v=202612210940"></script>
+<script src="assets/js/results-common.js?v=202612210940"></script>
+<script src="assets/js/academy.js?v=202612210940"></script>
 <script>
 /* AMC 앱에서 이 화면을 바로 열었을 때(앱 안 칸이 아니라 전체 화면) 앱으로 돌아가는 단추 */
 (function () {

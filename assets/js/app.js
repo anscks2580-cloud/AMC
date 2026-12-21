@@ -65,7 +65,15 @@
      아이디는 학원 이름. 실제 Firebase 계정은 학원 이름으로 만든 고정 이메일을 씁니다.
      이 도메인의 계정은 관리자 권한이 없고 자기 학원 성적만 볼 수 있습니다(firestore.rules). */
   var ACADEMY_DOMAIN = "amc.fanmath.co.kr";
-  function academyId(name) { return normName(name); }
+  /* 이름이 바뀐 학원: 성적·계정·수령 기록은 처음 이름(학원 ID)에 그대로 묶어 두고, 화면·엑셀에는 새 이름으로 보임.
+     로그인·성적 업로드는 새 이름과 처음 이름 둘 다 같은 학원으로 인식 */
+  var ACADEMY_RENAMED = { "주선생영수학학원": "지앤탑학원" };
+  function academyId(name) {
+    var n = normName(String(name || "").normalize("NFC"));
+    for (var id in ACADEMY_RENAMED) if (ACADEMY_RENAMED[id] === n) return id;
+    return normName(name);
+  }
+  function academyLabel(id, name) { return ACADEMY_RENAMED[id] || name; }
   function academyEmail(name) {
     return sha256("AMC-ACADEMY|" + academyId(name)).then(function (h) { return "ac" + h.slice(0, 24) + "@" + ACADEMY_DOMAIN; });
   }
@@ -221,7 +229,7 @@
     configured: configured, db: db, auth: auth, fb: window.firebase,
     esc: esc, $: $, $$: $$, digits: digits, normName: normName, normGrade: normGrade, gradeCode: gradeCode,
     pad: pad, fmtPhone: fmtPhone, fmtTime: fmtTime, fmtDateTime: fmtDateTime, randomToken: randomToken, sha256: sha256, lookupKey: lookupKey,
-    ACADEMY_DOMAIN: ACADEMY_DOMAIN, ADMIN_EMAIL: ADMIN_EMAIL, loginEmail: loginEmail, staffEmail: staffEmail, authPw: authPw, academyId: academyId, academyEmail: academyEmail, isAcademyEmail: isAcademyEmail, randomPassword: randomPassword,
+    ACADEMY_DOMAIN: ACADEMY_DOMAIN, ADMIN_EMAIL: ADMIN_EMAIL, loginEmail: loginEmail, staffEmail: staffEmail, authPw: authPw, academyId: academyId, academyLabel: academyLabel, academyEmail: academyEmail, isAcademyEmail: isAcademyEmail, randomPassword: randomPassword,
     show: show, hide: hide, qrText: qrText, parseQr: parseQr,
     loadSettings: loadSettings, requireAdmin: requireAdmin, ticketHtml: ticketHtml, drawQrs: drawQrs
   };
